@@ -61,6 +61,31 @@ def qw_get(path, params):
         time.sleep(3)
     raise RuntimeError(f"请求 {path} 失败：{last_err}")
 
+def fetch_alerts(coords):
+    """新版天气预警接口：按坐标查询，路径里纬度在前、经度在后"""
+    lon, lat = coords.split(",")
+    url = f"https://{QWEATHER_HOST}/weatheralert/v1/current/{lat}/{lon}"
+    headers = {"X-QW-Api-Key": QWEATHER_KEY}
+    last_err = ""
+    for _ in range(3):
+        try:
+            r = requests.get(url, params={"localTime": "true", "lang": "zh"},
+                             headers=headers, timeout=10)
+            if r.status_code == 200:
+                alerts = r.json().get("alerts", [])
+                print(f"当前生效的天气预警：{len(alerts)} 条")
+                # 转成旧接口的字段名，后面的代码不用改
+                return [{
+                    "typeName": a.get("eventType", {}).get("name", "天气").removesuffix("预警"),
+                    "text": a.get("description") or a.get("headline", ""),
+                } for a in alerts]
+            last_err = f"HTTP {r.status_code}：{r.text[:200]}"
+        except (requests.RequestException, ValueError) as e:
+            last_err = str(e)
+        time.sleep(3)
+    raise RuntimeError(f"请求天气预警失败：{last_err}")
+
+
 
 def optional(label, fn):
     try:
@@ -78,8 +103,7 @@ def fetch_all(coords):
     hourly   = qw_get("/v7/weather/24h",  {"location": loc_id})["hourly"]
     indices  = optional("生活指数", lambda: qw_get(
         "/v7/indices/1d", {"location": loc_id, "type": "3,9"})["daily"])
-    warning  = optional("天气预警", lambda: qw_get(
-        "/v7/warning/now", {"location": loc_id})["warning"])
+    warning  = optional("天气预警", lambda: fetch_alerts(coords))
     minutely = optional("分钟级降水", lambda: qw_get(
         "/v7/minutely/5m", {"location": coords})["summary"])
     return loc, now, daily3, hourly, indices, warning, minutely
