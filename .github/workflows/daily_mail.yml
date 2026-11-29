@@ -1,0 +1,28 @@
+name: 每日天气邮件
+
+on:
+  schedule:
+    - cron: "30 22 * * *"   # UTC 22:30 = 北京时间 06:30
+  workflow_dispatch:          # 允许在网页上手动运行
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: 发送天气邮件
+        env:
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          QWEATHER_KEY: ${{ secrets.QWEATHER_KEY }}
+          QWEATHER_HOST: ${{ secrets.QWEATHER_HOST }}
+          LOCATION: ${{ secrets.LOCATION }}
+          LOCATION_NAME: ${{ secrets.LOCATION_NAME }}
+        run: python weather_mail.py
