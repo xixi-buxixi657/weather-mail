@@ -109,18 +109,39 @@ def fetch_all(coords):
     return loc, now, daily3, hourly, indices, warning, minutely
 
 
-# ==================== 昨日气温（仓库文件） ====================
+# ==================== 昨日气温（仓库文件，按日期记录） ====================
+HISTORY_DAYS = 7  # 只保留最近 7 天
+
+
+def load_history():
+    if not YESTERDAY_FILE.exists():
+        return {}
+    try:
+        data = json.loads(YESTERDAY_FILE.read_text(encoding="utf-8"))
+    except (ValueError, OSError):
+        return {}
+    # 旧格式 {"tmax":..,"tmin":..} 没有日期，无法判断是哪天的，直接丢弃
+    if not isinstance(data, dict) or "tmax" in data:
+        return {}
+    return data
+
+
 def load_yesterday():
-    if YESTERDAY_FILE.exists():
-        try:
-            return json.loads(YESTERDAY_FILE.read_text())
-        except Exception:
-            pass
+    y = (datetime.now(BJ_TZ).date() - timedelta(days=1)).isoformat()
+    rec = load_history().get(y)
+    if isinstance(rec, dict) and "tmax" in rec and "tmin" in rec:
+        print(f"找到昨日（{y}）气温记录：最高 {rec['tmax']}°，最低 {rec['tmin']}°")
+        return rec
+    print(f"没有昨日（{y}）的气温记录，本次不做对比")
     return None
 
 
 def save_today(tmax, tmin):
-    YESTERDAY_FILE.write_text(json.dumps({"tmax": tmax, "tmin": tmin}))
+    history = load_history()
+    history[datetime.now(BJ_TZ).date().isoformat()] = {"tmax": tmax, "tmin": tmin}
+    history = {d: history[d] for d in sorted(history)[-HISTORY_DAYS:]}
+    YESTERDAY_FILE.write_text(
+        json.dumps(history, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
 # ==================== 辅助函数 ====================
