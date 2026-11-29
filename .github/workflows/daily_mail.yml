@@ -2,8 +2,11 @@ name: 每日天气邮件
 
 on:
   schedule:
-    - cron: "30 22 * * *"   # UTC 22:30 = 北京时间 06:30
-  workflow_dispatch:          # 允许在网页上手动运行
+    - cron: "30 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 允许写入 yesterday.json
 
 jobs:
   send:
@@ -14,15 +17,23 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt
+      - run: pip install requests
       - name: 发送天气邮件
         env:
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          SMTP_PASS: ${{ secrets.SMTP_PASS }}
-          SMTP_HOST: ${{ secrets.SMTP_HOST }}
-          MAIL_TO: ${{ secrets.MAIL_TO }}
-          QWEATHER_KEY: ${{ secrets.QWEATHER_KEY }}
+          SMTP_USER:     ${{ secrets.SMTP_USER }}
+          SMTP_PASS:     ${{ secrets.SMTP_PASS }}
+          SMTP_HOST:     ${{ secrets.SMTP_HOST }}
+          MAIL_TO:       ${{ secrets.MAIL_TO }}
+          QWEATHER_KEY:  ${{ secrets.QWEATHER_KEY }}
           QWEATHER_HOST: ${{ secrets.QWEATHER_HOST }}
-          LOCATION: ${{ secrets.LOCATION }}
+          LOCATION:      ${{ secrets.LOCATION }}
           LOCATION_NAME: ${{ secrets.LOCATION_NAME }}
+          ANNIVERSARY:   ${{ secrets.ANNIVERSARY }}
         run: python weather_mail.py
+      - name: 保存昨日气温
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "github-actions@github.com"
+          git add yesterday.json
+          git diff --cached --quiet || git commit -m "chore: update yesterday weather"
+          git push
