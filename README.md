@@ -19,11 +19,11 @@
 | `LOCATION` | 必填，经度,纬度；使用北京时间的地点 |
 | `LOCATION_NAME` | 可选，信中显示的地点，默认区县 |
 | `ANNIVERSARY` | 可选，`YYYY-MM-DD` |
-| `SMTP_HOST`（端口 `SMTP_PORT` 仅本地） | 可选，默认 `smtp.163.com`、`465`，SSL |
-| `DEEPSEEK_API_KEY` | 仅本地可选，启用后只发送月份、星期、天气氛围和冷暖分类，会消耗 API 额度；演练也可能调用 |
+| `SMTP_HOST`、`SMTP_PORT` | 可选，默认 `smtp.163.com`、`465`，SSL |
+| `DEEPSEEK_API_KEY` | 可选，启用后只发送月份、星期、天气氛围和冷暖分类，会消耗 API 额度；演练也可能调用 |
 
 ## 运行
 
-- Actions → 每日天气邮件 → Run workflow：**会额外发一封真实邮件并写入历史**。目前工作流未传入 `DEEPSEEK_API_KEY`，线上默认用本地短笺；如需启用，在发送步骤的 `env` 下加 `DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}` 并保存同名 Secret。修改时间请编辑 `.github/workflows/daily_mail.yml` 的 UTC cron。
+- Actions → 每日天气邮件 → Run workflow：默认只获取数据、组装邮件，不发送、不保存。**勾选发送会额外发一封真实邮件**。每日定时任务无需勾选。修改时间请编辑 `.github/workflows/daily_mail.yml` 的 UTC cron。
 - 本地使用 Python 3.12：`python -m pip install -r requirements.txt`，`python -m unittest -v test_letter` 离线检查。设置上述天气环境变量后，`python weather_mail.py --dry-run` 演练；去掉参数才会发送。
 - 地点、实况、当天预报不可用时停止发送；小时、感冒指数、短时降水不可用时省略对应内容。邮件发出后才写历史，工作流需要 `contents: write`。若只有保存步骤失败，不要重跑发送步骤以免重复寄送。
