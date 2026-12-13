@@ -10,7 +10,8 @@ import requests
 
 from forecast import Brief
 
-NAME = '大大涵'
+SENDER = '大大涵'
+RECIPIENT = '小宝'
 SEASONS = (
     ('冬', '#30486c', '#978bae', '#eaf0f6'),
     ('春', '#315c56', '#89a98c', '#eef4ed'),
@@ -61,7 +62,7 @@ def greeting(b, key, special):
             if isinstance(text, str):
                 text = text.strip()
                 if re.fullmatch(r'[一-鿿，。！？、；：…“”‘’～ ]{8,22}', text) and not re.search(
-                        '预警|气温|天气|下雨|下雪|暴雨|出门|出行|穿衣|带伞|大大涵', text):
+                        f'预警|气温|天气|下雨|下雪|暴雨|出门|出行|穿衣|带伞|{SENDER}|{RECIPIENT}', text):
                     return text
         except (requests.RequestException, KeyError, IndexError, ValueError, TypeError):
             pass
@@ -149,11 +150,12 @@ def compose(b: Brief, ann='', key=''):
     together = anniversary(ann, b.at.date())
     note = greeting(b, key, '纪念日快乐' in together)
     hello = '早安' if b.at.hour < 12 else '下午好' if b.at.hour < 18 else '晚上好'
-    title = f'{NAME}，{hello}'
+    title = f'{RECIPIENT}，{hello}'
     span = f'{b.low}° ~ {b.high}°'
     warning_title, action = warning(b)
-    subject = f'{NAME}，{b.focus}｜{span} · {b.place}'
-    preview = f'体感 {b.feels}° · {b.outfit}。{action or note}'
+    subject = f'{RECIPIENT}，{b.focus}｜{span} · {b.place} · {when}'
+    preview = f'{title}。{action + "。" if action else ""}体感 {b.feels}°，{b.outfit}。'
+    signature = f'—— {SENDER}'
     plain = [title, f'{when} {b.place} · {b.observation} {b.temp}°，体感 {b.feels}°', f'{b.sky} {span}']
     alert_html = ''
     if warning_title:
@@ -173,7 +175,7 @@ def compose(b: Brief, ann='', key=''):
     travel = ' · '.join(b.outlook)
     plain.extend([b.outfit, details, b.comparison, reminder, travel])
     hours, hour_html = timeline(b.hours)
-    plain.extend([hours, b.tomorrow, note, together])
+    plain.extend([hours, b.tomorrow, note, signature, together])
     credit = f'和风天气 · {b.at:%H:%M} 北京时间'
     plain.extend([credit, *b.credits])
     credits = [f'<a style="color:inherit" href="{escape(c)}">数据来源</a>'
@@ -217,7 +219,7 @@ style="max-width:480px;table-layout:fixed;margin:0 auto"><tr><td>
 <div class="muted" style="color:#546477;text-align:center">{line(b.tomorrow, 14, 10)}</div>
 <div class="rule" style="border-top:1px dashed #ccd5db;margin-top:15px;padding-top:14px;text-align:center">
 <div class="accent" style="font:17px/1.6 Georgia,STSong,serif;color:{ink}">{escape(note)}</div>
-<div class="muted" style="color:#546477">{line(together, 13, 6)}</div></div></div>
+<div class="muted" style="color:#546477">{line(signature, 14, 4)}{line(together, 13, 6)}</div></div></div>
 </td></tr><tr><td style="text-align:center;font-size:12px;line-height:1.55;padding:12px 5px;word-break:break-word">{footer}</td></tr>
 </table></div></body></html>"""
     msg = EmailMessage()

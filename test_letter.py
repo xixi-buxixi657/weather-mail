@@ -3,6 +3,9 @@ from email import policy
 from email.parser import BytesParser
 import unittest
 from unittest.mock import patch
+import os
+
+from weather_mail import send_mail
 
 import requests
 
@@ -112,6 +115,31 @@ class LetterTests(unittest.TestCase):
         self.assertIn('大大涵', plain)
         self.assertIn('海岸&lt;script&gt;', html)
         self.assertNotIn('<script>', html)
+
+    @patch.dict(os.environ, SMTP_USER='from@example.org', SMTP_PASS='test',
+                MAIL_TO='a@example.org,b@example.org,c@example.org,a@example.org')
+    @patch('weather_mail.smtplib.SMTP_SSL')
+    def test_each_copy_names_the_right_people(self, smtp):
+        copies = []
+
+        def capture(msg, from_addr, to_addrs):
+            decoded = BytesParser(policy=policy.default).parsebytes(msg.as_bytes())
+            copies.append((decoded, to_addrs))
+
+        smtp.return_value.__enter__.return_value.send_message.side_effect = capture
+        send_mail(compose(brief(at=AT.replace(hour=19))))
+        self.assertEqual([to for _, to in copies], [[f'{letter}@example.org'] for letter in 'abc'])
+        for msg, recipients in copies:
+            self.assertEqual(msg['From'].addresses[0].display_name, '大大涵')
+            self.assertEqual([a.display_name for a in msg['To'].addresses], ['小宝'])
+            self.assertEqual(msg['To'].addresses[0].addr_spec, recipients[0])
+            self.assertTrue(msg['Subject'].startswith('小宝，'))
+            plain, html = parts(msg)
+            self.assertIn('opacity:0">小宝，晚上好。', html)
+            for text in (plain, html):
+                self.assertIn('小宝，晚上好', text)
+                self.assertIn('—— 大大涵', text)
+                self.assertNotIn('大大涵，晚上好', text)
 
     def test_anniversary_in_non_leap_year(self):
         self.assertIn('纪念日快乐', anniversary('2024-02-29', date(2026, 2, 28)))

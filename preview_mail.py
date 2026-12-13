@@ -11,7 +11,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 from forecast import BJ, DAY, summarize
-from letter import compose
+from letter import RECIPIENT, SENDER, compose
 
 OUT = Path(__file__).resolve().parent / 'mail-postcards'
 MODES = {'light': '浅色', 'dark': '深色'}
@@ -145,7 +145,7 @@ def album(items):
         cards.append(f'<article><h3>{i:02}　{title}</h3><p>{escape(subject)}</p><div>{links}</div></article>')
     nav = ''.join(f'<a href="#g{i}">{name}</a>' for i, name in enumerate(GROUPS))
     return f"""<!doctype html><html lang="zh-CN"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>大大涵的天气信 · 场景相册</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{SENDER}写给{RECIPIENT}的天气信 · 场景相册</title>
 <style>
 body{{margin:auto;max-width:1350px;padding:24px 3%;font:16px/1.6 system-ui,'Microsoft YaHei',sans-serif;color:#203552;background:#edf2f6}}
 h1,h2,h3,p{{margin:0 0 10px}} h2{{grid-column:1/-1;margin:20px 0 0;scroll-margin-top:70px}}
@@ -155,7 +155,7 @@ main{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,535px),
 article{{background:white;border-radius:18px;padding:18px}}p{{color:#5c6978;font-size:14px}}
 div{{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:center;font-size:14px}}
 img{{width:100%;display:block;border-radius:10px;margin-top:8px}}@media(max-width:520px){{h1{{font-size:23px}}article{{padding:10px}}}}
-</style><h1>大大涵的天气信 · 场景相册</h1>
+</style><h1>{SENDER}写给{RECIPIENT}的天气信 · 场景相册</h1>
 <p>示例天气与日期 · WebKit 440 px · 每组左浅右深，点击查看 3 倍清晰度的完整邮件。预警仅供排版演示。</p>
 <nav>{nav}</nav><main>{''.join(cards)}</main></html>"""
 
