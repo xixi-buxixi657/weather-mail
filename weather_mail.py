@@ -13,7 +13,7 @@ import time
 import requests
 
 from forecast import BJ, DAY, summarize
-from letter import NAME, compose
+from letter import RECIPIENT, SENDER, compose
 
 HISTORY = Path('yesterday.json')
 
@@ -90,14 +90,12 @@ def fetch_brief(history):
         now = fetch(client, host, '实况', '/v7/weather/now', city, 'now')
         daily = fetch(client, host, '日预报', '/v7/weather/3d', city, 'daily')
         hourly = fetch(client, host, '小时预报', '/v7/weather/24h', city, 'hourly', optional=True)
-        indices = fetch(client, host, '感冒指数', '/v7/indices/1d', {**city, 'type': '9'},
-                        'daily', optional=True)
         minute = fetch(client, host, '分钟降水', '/v7/minutely/5m', {'location': coords},
                        'summary', optional=True)
         warnings = fetch(client, host, '预警', f'/weatheralert/v1/current/{lat}/{lon}',
                          {'localTime': 'true', 'lang': 'zh'}, optional=True)
     return summarize(datetime.now(BJ), place, now, daily, hourly or [], warnings, history,
-                     minute or '', indices or [])
+                     minute or '')
 
 
 def send_mail(msg):
@@ -105,15 +103,22 @@ def send_mail(msg):
     recipients = [address.strip() for address in env('MAIL_TO').split(',') if address.strip()]
     if not recipients:
         raise SystemExit('MAIL_TO 没有有效收件人')
-    msg['From'] = formataddr((f'给{NAME}的天气信', sender))
-    msg['To'] = ', '.join(recipients)
-    msg['Message-ID'] = make_msgid(domain=sender.rsplit('@', 1)[-1])
+    msg['From'] = formataddr((SENDER, sender))
     with smtplib.SMTP_SSL(env('SMTP_HOST', 'smtp.163.com'), int(env('SMTP_PORT', '465')),
                           timeout=30, context=ssl.create_default_context()) as smtp:
         smtp.login(sender, env('SMTP_PASS'))
-        refused = smtp.send_message(msg, from_addr=sender, to_addrs=recipients)
+        refused = 0
+        for address in dict.fromkeys(recipients):
+            # Each recipient sees only their own address in the delivered message.
+            del msg['To'], msg['Message-ID']
+            msg['To'] = formataddr((RECIPIENT, address))
+            msg['Message-ID'] = make_msgid(domain=sender.rsplit('@', 1)[-1])
+            try:
+                smtp.send_message(msg, from_addr=sender, to_addrs=[address])
+            except smtplib.SMTPRecipientsRefused:
+                refused += 1
         if refused:
-            raise SystemExit('部分收件人被拒收，请检查邮箱设置，勿重复群发')
+            raise SystemExit(f'{refused} 个地址被拒收，请检查邮箱设置，勿重复群发')
 
 
 def main():
