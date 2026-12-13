@@ -90,14 +90,12 @@ def fetch_brief(history):
         now = fetch(client, host, '实况', '/v7/weather/now', city, 'now')
         daily = fetch(client, host, '日预报', '/v7/weather/3d', city, 'daily')
         hourly = fetch(client, host, '小时预报', '/v7/weather/24h', city, 'hourly', optional=True)
-        indices = fetch(client, host, '感冒指数', '/v7/indices/1d', {**city, 'type': '9'},
-                        'daily', optional=True)
         minute = fetch(client, host, '分钟降水', '/v7/minutely/5m', {'location': coords},
                        'summary', optional=True)
         warnings = fetch(client, host, '预警', f'/weatheralert/v1/current/{lat}/{lon}',
                          {'localTime': 'true', 'lang': 'zh'}, optional=True)
     return summarize(datetime.now(BJ), place, now, daily, hourly or [], warnings, history,
-                     minute or '', indices or [])
+                     minute or '')
 
 
 def send_mail(msg):

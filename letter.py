@@ -35,24 +35,24 @@ def anniversary(value, today):
             break
     remaining = (event - today).days
     if not remaining:
-        return f'在一起的第 {days} 天，纪念日快乐。'
-    return f'在一起的第 {days} 天 · 距我们的纪念日还有 {remaining} 天'
+        return f'第 {days} 天 · 纪念日快乐'
+    return f'相爱第 {days} 天 · 离纪念日 {remaining} 天'
 
 
 def greeting(b, key, special):
     if special:
-        return '又到了我们的小节日。最喜欢的，还是和你一起过的那些普通日子。'
+        return '喜欢和你一起，把普通日子过成纪念日。'
     if b.alerts:
-        return '今天最惦记的是你路上平不平安。不赶时间，先照顾好自己。'
+        return '慢一点没关系，我最盼你平安到家。'
     if key:
         try:
             response = requests.post('https://api.deepseek.com/chat/completions',
                 headers={'Authorization': f'Bearer {key}'}, timeout=(3, 8), json={
-                    'model': 'deepseek-flash', 'thinking': {'type': 'disabled'}, 'max_tokens': 100,
+                    'model': 'deepseek-flash', 'thinking': {'type': 'disabled'}, 'max_tokens': 80,
                     'messages': [
-                        {'role': 'system', 'content': '给女朋友写一句自然的中文情话，像日常聊天，15到38字。'
-                         '从季节或生活小细节写想念，不编造行程、共同经历或承诺。只写正文，不要称呼、'
-                         '落款、天气判断、出行建议、温度、预警、数字、表情或格式。'},
+                        {'role': 'system', 'content': '写给女朋友的一句话，像日常聊天，中文十到十八字。'
+                         '从生活细节写想念，不编造经历或承诺。只写正文，不要称呼、落款、天气判断、'
+                         '出行建议、温度、预警、数字、表情或格式。'},
                         {'role': 'user', 'content': f'{b.at.month}月，星期{"一二三四五六日"[b.at.weekday()]}，'
                          f'氛围：{b.scene}，体感：{"冷" if b.feels < 10 else "热" if b.feels > 27 else "温和"}。'},
                     ]})
@@ -60,141 +60,169 @@ def greeting(b, key, special):
             text = response.json()['choices'][0]['message']['content']
             if isinstance(text, str):
                 text = text.strip()
-                if re.fullmatch(r'[一-鿿，。！？、；：…“”‘’～ ]{10,48}', text) and not re.search(
+                if re.fullmatch(r'[一-鿿，。！？、；：…“”‘’～ ]{8,22}', text) and not re.search(
                         '预警|气温|天气|下雨|下雪|暴雨|出门|出行|穿衣|带伞|大大涵', text):
                     return text
         except (requests.RequestException, KeyError, IndexError, ValueError, TypeError):
             pass
         print('问候不可用，改用本地短笺')
-    notes = [
-        '想到你读这封信的样子，就觉得今天有件很值得期待的小事。',
-        '要是今天碰到什么好玩的小事，留一件讲给我听好不好？',
-        '想把今天的第一个拥抱折起来，夹在这封信里寄给你。',
-        '有时候也没有什么特别的事，就是很想喊一声你的名字。',
-        '你不用每天都很厉害，偶尔偷个懒也很可爱。',
-        '喜欢听你讲那些细碎的小事，好像我也陪你过了一遍这一天。',
-        '如果思念能写在信封上，今天这封大概要多贴几张邮票。',
-        '等你有空，想听你说说今天吃到的第一口好吃的。',
-    ]
-    notes.append({'rain': '想和你挤在同一把伞下，把回家的路走得慢一点。',
-                  'snow': '想把你的手揣进我口袋里，一起听脚底下的雪声。',
-                  'mist': '把想你这件小事，写得比窗外的远山还清楚。',
-                  'clear': '想和你分一块刚烤好的面包，酥酥的那半边给你。'}[b.scene])
+    notes = ('想把第一个拥抱，夹在信里寄给你。', '有空的话，讲件小事给我听吧。',
+             '想把面包最酥的那一角留给你。', '今天也想听你笑出声。',
+             '偶尔偷个懒也好，我陪你。', '没什么事，就是想喊喊你的名字。',
+             '你讲的小事，我每一件都爱听。', '今天的想念，要多贴一张邮票。')
     return notes[b.at.date().toordinal() % len(notes)]
 
 
+ALERT_URL = 'https://www.nmc.cn/publish/alarm.html'
+
+
 def landscape(month, scene):
+    """Decorative layers only: if mail strips gradients the solid ink stays."""
     season, ink, horizon, paper = SEASONS[month % 12 // 3]
-    sky, sun = {'clear': (horizon, '#ffe1a6'), 'snow': ('#99b9d5', '#f1faff'),
-                'rain': ('#6687a4', '#c8d7e5'), 'mist': ('#a8a5b5', '#f5e9d9')}[scene]
-    layers = [f'radial-gradient(ellipse 71% 26% at 8% 114%,{ink} 99%,transparent 100%)',
-              'radial-gradient(ellipse 74% 35% at 104% 111%,rgba(245,250,255,.23) 99%,transparent 100%)',
-              'radial-gradient(ellipse 65% 27% at 67% 111%,rgba(225,233,255,.16) 99%,transparent 100%)']
+    sky, sun = {'clear': (horizon, '#ffe3a2'), 'snow': ('#a6bfd9', '#f6fbff'),
+                'rain': ('#6685a4', '#cfdeea'), 'mist': ('#a1a3b4', '#f5e9d9')}[scene]
+    layers = []
+
+    def dot(x, y, size, color):
+        layers.append(f'radial-gradient(circle at {x}% {y}%,{color} {size}px,transparent {size+1}px)')
+
+    def hill(x, y, width, height, color):
+        layers.append(f'radial-gradient(ellipse {width}% {height}% at {x}% {y}%,{color} 99%,transparent 100%)')
+
     if scene == 'snow':
-        layers.extend(f'radial-gradient(circle at {x}% {y}%,#fff 1px,transparent 2px)'
-                      for x, y in [(55, 18), (72, 28), (62, 55), (94, 45), (77, 70), (90, 21)])
+        for x, y in [(55, 18), (73, 22), (62, 55), (94, 45), (77, 70), (90, 21), (68, 39)]:
+            dot(x, y, 1, '#fff')
     if scene == 'rain':
-        layers.append('repeating-linear-gradient(114deg,transparent 0 17px,rgba(230,246,255,.06) 18px 19px)')
-    layers.extend([f'radial-gradient(circle at 82% 48%,{sun} 26px,rgba(255,255,255,.12) 27px 37px,transparent 38px)',
-                   f'linear-gradient(113deg,{ink} 20%,{sky} 120%)'])
+        layers.append('repeating-linear-gradient(114deg,transparent 0 18px,rgba(230,246,255,.07) 19px 20px)')
+    hill(4, 117, 76, 30, ink)
+    hill(108, 119, 71, 51, 'rgba(22,39,57,.45)')
+    hill(57, 110, 43, 32, 'rgba(255,248,231,.28)')
+    hill(108, 89, 41, 32, 'rgba(248,249,255,.32)')
+    if scene in ('rain', 'mist'):
+        hill(80, 49, 17, 3, 'rgba(231,243,254,.65)')
+        hill(93, 42, 16, 2, 'rgba(231,243,254,.4)')
+    dot(81, 39, 25, sun)
+    dot(81, 39, 36, 'rgba(255,242,213,.14)')
+    dot(81, 39, 49, 'rgba(255,242,213,.08)')
+    layers.append(f'linear-gradient(110deg,{ink} 27%,{sky} 100%)')
     return season, ink, paper, ','.join(layers)
 
 
-def hour_table(hours, ink):
-    if not hours:
+def warning(b):
+    if b.alerts is None:
+        return '预警暂时查不到', '出门前请核实当地预警'
+    if not b.alerts:
         return '', ''
-    # At most four columns, including the first remaining hour and the evening.
-    points = [hours[round(i * (len(hours) - 1) / 3)] for i in range(4)] if len(hours) > 4 else hours
+    first, count = b.alerts[0], len(b.alerts)
+    title = first + (f' · 另 {count - 1} 条' if count > 1 else '')
+    # Use advice for the top event only, never a truncated official instruction.
+    for event, advice in [('暴雨', '避开积水和下穿通道'), ('暴雪', '路面易结冰，尽量少出门'),
+                          ('雷电', '到室内避雨，不在树下停留'), ('大风', '远离广告牌和临时搭建物'),
+                          ('高温', '避开午后暴晒，及时补水'), ('台风', '留在室内，远离门窗')]:
+        if event in first:
+            return title, advice
+    return title, '请按当地气象台指引做好防护'
+
+
+def timeline(hours):
+    if len(hours) > 4:
+        hours = [hours[round(i * (len(hours) - 1) / 3)] for i in range(4)]
     cells, lines = [], []
-    for p in points:
-        pop = f'{p.pop}%' if p.pop is not None else '—'
-        lines.append(f'{p.hour:02}时  {p.temp}°  {p.sky}  {pop}')
-        cells.append(f'<td align="center" style="vertical-align:top;font-size:14px;line-height:1.6">'
-                     f'{p.hour:02}时<div class="accent" style="color:{ink};font-weight:700;font-size:21px">'
-                     f'{p.temp}°</div>{escape(p.sky)}<br>{pop}</td>')
-    title = '今天接下来 · 气温与降水概率'
-    return (title + '\n' + '\n'.join(lines), f'<b>{title}</b>'
-            '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
-            'style="table-layout:fixed;margin-top:12px"><tr>' + ''.join(cells) + '</tr></table>')
+    for point in hours:
+        hour = f'{point.hour:02}时'
+        pop = f' {point.pop}%' if point.pop else ''
+        sky = point.sky + pop
+        lines.append(f'{hour} {point.temp}° {sky}')
+        probability = f'<div style="font-size:13px">{pop}</div>' if pop else ''
+        cells.append(f'<td align="center" valign="top" style="font-size:13px;padding:0 2px">{hour}'
+                     f'<div style="font-size:21px;font-weight:650;line-height:1.6">{point.temp}°</div>'
+                     f'<div style="font-size:13px">{escape(point.sky)}</div>{probability}</td>')
+    if not cells:
+        return '', ''
+    return '  /  '.join(lines), ('<table role="presentation" width="100%" cellspacing="0" cellpadding="0" '
+            'style="table-layout:fixed"><tr>' + ''.join(cells) + '</tr></table>')
 
 
 def compose(b: Brief, ann='', key=''):
     season, ink, paper, art = landscape(b.at.month, b.scene)
-    when = f'{b.at.month}月{b.at.day}日  周{"一二三四五六日"[b.at.weekday()]}'
+    when = f'{b.at.month}月{b.at.day}日 周{"一二三四五六日"[b.at.weekday()]}'
     together = anniversary(ann, b.at.date())
     note = greeting(b, key, '纪念日快乐' in together)
     hello = '早安' if b.at.hour < 12 else '下午好' if b.at.hour < 18 else '晚上好'
     title = f'{NAME}，{hello}'
-    range_text = f'{b.low}° 至 {b.high}°'
-    subject = f'{"【" + b.focus + "】" if b.alerts else NAME + "，" + b.focus}｜{b.place} {range_text} · {when}'
-    preview = f'{b.focus} · 体感 {b.feels}°，{b.outfit}。'
-    plain = [title, f'{when}  {b.place}', f'{b.observation} {b.temp}°，体感 {b.feels}°',
-             f'今天 {b.sky}，{range_text}']
-    cards = []
+    span = f'{b.low}° ~ {b.high}°'
+    warning_title, action = warning(b)
+    subject = f'{NAME}，{b.focus}｜{span} · {b.place}'
+    preview = f'体感 {b.feels}° · {b.outfit}。{action or note}'
+    plain = [title, f'{when} {b.place} · {b.observation} {b.temp}°，体感 {b.feels}°', f'{b.sky} {span}']
+    alert_html = ''
+    if warning_title:
+        plain.extend([warning_title, action, f'中央气象台：{ALERT_URL}'])
+        alert_html = f"""<div class="alert" style="background-color:#ffede4;color:#92341f;padding:12px 16px;
+            border-radius:15px;margin-bottom:16px;line-height:1.55;font-size:15px">
+            <b>{escape(warning_title)}</b>　<a style="color:inherit;font-size:13px" href="{ALERT_URL}">查看预警</a>
+            <div style="font-size:14px">{escape(action)}</div></div>"""
+    # One safety line. Suppress advice duplicated by the alert directly above it.
+    reminder = ''
+    if not b.alerts and b.risks:
+        event, tip = b.risks[0]
+        if tip:
+            hazards = [name for name, _ in b.risks if name not in b.sky][:2]
+            reminder = ' · '.join(filter(None, ['、'.join(hazards), tip]))
+    details = '，'.join(b.layers)
+    travel = ' · '.join(b.outlook)
+    plain.extend([b.outfit, details, b.comparison, reminder, travel])
+    hours, hour_html = timeline(b.hours)
+    plain.extend([hours, b.tomorrow, note, together])
+    credit = f'和风天气 · {b.at:%H:%M} 北京时间'
+    plain.extend([credit, *b.credits])
+    credits = [f'<a style="color:inherit" href="{escape(c)}">数据来源</a>'
+               if c.startswith('https://') else escape(c) for c in b.credits]
+    footer = '<br>'.join([credit, *credits])
 
-    def card(content, alert=False):
-        color, bg, cls = ('#892e26', '#ffebe4', 'alert') if alert else ('#252d3b', '#fffefd', 'card')
-        cards.append(f'<tr><td style="padding-top:12px"><div class="{cls}" style="background-color:{bg};'
-                     f'color:{color};padding:19px 20px;border-radius:20px;font-size:16px;line-height:1.65">'
-                     f'{content}</div></td></tr>')
+    def line(value, size=14, margin=5):
+        return (f'<div style="font-size:{size}px;margin-top:{margin}px">{escape(value)}</div>'
+                if value else '')
 
-    def section(label, lines, alert=False):
-        plain.extend(['', label, *lines])
-        heading = escape(label)
-        paras = ''.join('<div style="margin-top:7px">' + escape(line).replace('\n', '<br>') + '</div>'
-                        for line in lines if line)
-        card(f'<b style="font-size:17px">{heading}</b>{paras}', alert)
+    def strip(content):
+        if not content:
+            return ''
+        return (f'<div class="tint" style="background-color:{paper};color:{ink};padding:12px 6px;'
+                f'border-radius:16px;margin-top:16px">{content}</div>')
 
-    if b.alerts is None:
-        section('官方预警暂时查不到', ['出门前请查看当地气象台的最新消息。'], True)
-    for headline, body in b.alerts or []:
-        section('官方预警 · ' + headline, [body], True)
-    hero = f"""<tr><td style="padding-top:12px"><div style="background-color:{ink};background-image:{art};
-        border-radius:24px;padding:22px 22px 39px;color:#ffffff;line-height:1.55">
-        <div style="font-size:14px;letter-spacing:1px">{season}日来信　/　{when}　·　{escape(b.place)}</div>
-        <div style="font-size:26px;font-weight:650;margin-top:18px">{title}</div>
-        <div style="font-size:54px;font-weight:600;line-height:1.2;margin-top:5px">{b.temp}°<span
-        style="font-size:16px;letter-spacing:0;font-weight:400">　体感 {b.feels}°</span></div>
-        <div style="font-size:14px;margin:3px 0 9px">{escape(b.observation)}</div>
-        <div style="font-size:16px;font-weight:600">{escape(b.sky)}　{range_text}</div></div></td></tr>"""
-    cards.append(hero)
-    if b.risks or b.outlook:
-        section('出门前看一眼', [f'{name} · {action}' for name, action in b.risks] + b.outlook)
-    section('今天这样穿', [b.outfit + '。', *b.layers, b.comparison])
-    plain_hours, html_hours = hour_table(b.hours, ink)
-    if html_hours:
-        plain.extend(['', plain_hours])
-        card(html_hours)
-    extras = list(b.details)
-    if b.alerts == []:
-        extras.append(f'{b.at:%H:%M} 查询 · 暂无生效的官方预警')
-    plain.extend(['', *extras])
-    card('<div style="font-size:14px;line-height:1.9">' + '<br>'.join(map(escape, extras)) + '</div>')
-    plain.extend(['', note, together])
-    card(f'<div class="accent" style="color:{ink};font-family:Georgia,STSong,serif;font-size:18px;'
-         f'line-height:1.8">{escape(note)}</div>' + (f'<div style="margin-top:12px;font-size:14px">'
-         f'{escape(together)}</div>' if together else ''))
-    credit = f'和风天气 · 北京时间 {b.at:%H:%M} 整理'
-    plain.extend(['', credit, *b.credits])
-    footer = '<br>'.join(escape(x) for x in [credit, *b.credits])
     html = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="x-apple-disable-message-reformatting"><meta name="format-detection" content="telephone=no,date=no,address=no">
 <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">
 <style>:root{{color-scheme:light dark}} a[x-apple-data-detectors]{{color:inherit!important}}
-@media (prefers-color-scheme:dark){{body,.paper{{background-color:#121923!important;color:#bbc8d9!important}}
-.card{{background-color:#202b39!important;color:#eef1f6!important}}.accent{{color:#c6e4ef!important}}
-.alert{{background-color:#512b2b!important;color:#ffe5da!important}}}}</style></head>
-<body style="margin:0;padding:0;background-color:{paper};font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;-webkit-text-size-adjust:100%">
+@media(prefers-color-scheme:dark){{body,.paper{{background-color:#101825!important;color:#a7bacd!important}}
+.card{{background-color:#202c3b!important;color:#f0f4f8!important}}.muted{{color:#b7c8da!important}}
+.tint{{background-color:#2c3c50!important;color:#e2eefb!important}}.accent{{color:#c7e1fa!important}}
+.alert{{background-color:#542f2b!important;color:#ffe3d6!important}}.rule{{border-color:#3f5064!important}}}}
+</style></head><body style="margin:0;background-color:{paper};font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;-webkit-text-size-adjust:100%">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">{escape(preview)}</div>
-<div class="paper" style="background-color:{paper};color:#515e6e;padding:2px 12px 24px;overflow-wrap:anywhere">
+<div class="paper" style="background-color:{paper};padding:14px 12px;color:#546477;overflow-wrap:anywhere">
 <table role="presentation" align="center" width="100%" cellspacing="0" cellpadding="0" border="0"
-style="max-width:520px;table-layout:fixed;margin:0 auto">{''.join(cards)}
-<tr><td align="center" style="font-size:12px;line-height:1.7;padding:18px 8px 0;word-break:break-word">{footer}</td></tr>
+style="max-width:480px;table-layout:fixed;margin:0 auto"><tr><td>
+<div style="background-color:{ink};background-image:{art};color:white;border-radius:24px 24px 0 0;padding:19px 21px 31px;line-height:1.45">
+<div style="font-size:13px;letter-spacing:.6px">{season}日来信　/　{when}　·　{escape(b.place)}</div>
+<div style="font-size:23px;font-weight:650;margin-top:12px">{title}</div>
+<div style="font-size:46px;font-weight:600;line-height:1.3">{b.temp}°<span style="font-size:16px;font-weight:400">　体感 {b.feels}°</span></div>
+<div style="font-size:15px">{escape(b.sky)}　<span style="white-space:nowrap">{span}</span></div></div>
+<div class="card" style="background-color:#fffefd;padding:18px 19px;border-radius:0 0 24px 24px;color:#233146;font-size:16px;line-height:1.55">
+{alert_html}<div class="muted" style="color:#546477;font-size:14px">今天穿什么　{escape(b.comparison)}</div>
+<div class="accent" style="color:{ink};font-size:18px;font-weight:650;margin-top:5px">{escape(b.outfit)}</div>
+{line(details, 15)}{line(reminder, 15)}
+<div class="accent" style="color:{ink}">{line(travel, 14, 7)}</div>{strip(hour_html)}
+<div class="muted" style="color:#546477;text-align:center">{line(b.tomorrow, 14, 10)}</div>
+<div class="rule" style="border-top:1px dashed #ccd5db;margin-top:15px;padding-top:14px;text-align:center">
+<div class="accent" style="font:17px/1.6 Georgia,STSong,serif;color:{ink}">{escape(note)}</div>
+<div class="muted" style="color:#546477">{line(together, 13, 6)}</div></div></div>
+</td></tr><tr><td style="text-align:center;font-size:12px;line-height:1.55;padding:12px 5px;word-break:break-word">{footer}</td></tr>
 </table></div></body></html>"""
     msg = EmailMessage()
     msg['Subject'] = subject
     msg['Date'] = format_datetime(b.at)
-    msg.set_content('\n'.join(plain), cte='base64')
+    msg.set_content('\n'.join(filter(None, plain)), cte='base64')
     msg.add_alternative(html, subtype='html', cte='base64')
     return msg

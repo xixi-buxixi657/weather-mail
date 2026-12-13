@@ -37,7 +37,7 @@ class LetterTests(unittest.TestCase):
         rows = [hour(1, '暴雨', day=14), hour(11, '小雨'), hour(8, '小雨'), hour(10, pop='70'),
                 hour(7, '暴雪'), hour(16, pop=''), hour(17, '小雨')]
         b = brief(hourly=rows)
-        self.assertEqual(b.outlook, ['今天留意降水 · 08时、10–11时、17时'])
+        self.assertEqual(b.outlook, ['降水 08时、10–11时 等时段'])
         for part in parts(compose(b)):
             self.assertNotIn('暴雨', part)
             self.assertNotIn('暴雪', part)
@@ -68,8 +68,11 @@ class LetterTests(unittest.TestCase):
         self.assertIn('雨衣', ''.join(b.layers))
         self.assertNotIn('预警', compose(b)['Subject'])
         for part in parts(compose(b)):
-            for word in ('雷阵雨', '高温', '大风可达 7 级', '暂无生效'):
-                self.assertIn(word, part)
+            self.assertIn('雷阵雨', part)
+            self.assertIn('雨衣', part)
+            self.assertIn('高温', part)
+            self.assertIn('大风可达 7 级', part)
+            self.assertNotIn('官方预警', part)
 
     def test_cancelled_expired_and_ranked_alerts(self):
         def alert(name, **kw):
@@ -78,12 +81,28 @@ class LetterTests(unittest.TestCase):
                 alert('大雾'), alert('解除', messageType={'code': 'cancel', 'supersedes': ['大雾']}),
                 alert('冰雹', expireTime='2026-12-12T23:00Z')]
         b = brief(warnings={'alerts': rows})
-        self.assertEqual([x[0] for x in b.alerts], ['暴雨预警', '大风预警'])
+        self.assertEqual(b.alerts, ['暴雨预警', '大风预警'])
         self.assertIn('暴雨预警', compose(b)['Subject'])
         for part in parts(compose(b)):
             self.assertIn('避开积水', part)
             self.assertNotIn('大雾', part)
+            self.assertIn('另 1 条', part)
+            self.assertNotIn('大风预警', part)
         self.assertEqual(active_alerts({'metadata': {'zeroResult': True}}, AT), [])
+
+    def test_compact_alert_in_both_formats(self):
+        rows = [{'id': str(i), 'eventType': {'name': event}, 'color': {'code': color},
+                 'description': '官方全文' * 500, 'instruction': '长篇指引' * 100}
+                for i, (event, color) in enumerate([('大风', 'blue'), ('暴雨', 'red'), ('雷电', 'yellow')])]
+        msg = compose(brief(warnings={'alerts': rows}))
+        self.assertIn('暴雨红色预警', msg['Subject'])
+        for part in parts(msg):
+            self.assertIn('暴雨红色预警 · 另 2 条', part)
+            self.assertIn('避开积水', part)
+            self.assertIn('https://www.nmc.cn/publish/alarm.html', part)
+            self.assertNotIn('官方全文', part)
+            self.assertNotIn('长篇指引', part)
+            self.assertNotIn('雷电黄色预警', part)
 
     def test_no_false_all_clear_or_html_injection(self):
         for part in parts(compose(brief(warnings=None, place='海岸<script>'))):
@@ -96,7 +115,7 @@ class LetterTests(unittest.TestCase):
 
     def test_anniversary_in_non_leap_year(self):
         self.assertIn('纪念日快乐', anniversary('2024-02-29', date(2026, 2, 28)))
-        self.assertIn('还有 1 天', anniversary('2024-02-29', date(2028, 2, 28)))
+        self.assertIn('离纪念日 1 天', anniversary('2024-02-29', date(2028, 2, 28)))
         self.assertEqual(anniversary('not-a-date', AT.date()), '')
 
     @patch('letter.requests.post')
